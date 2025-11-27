@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>تقييم الخدمة</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body { background: linear-gradient(135deg, #e8f5e9, #ffffff); font-family: 'Tajawal', sans-serif; padding: 30px; text-align: center; }
+.card { background: #ffffff; padding: 30px; max-width: 450px; margin: auto; border-radius: 25px; box-shadow: 0 8px 25px rgba(0,0,0,0.08); animation: fadeIn 0.6s ease; border: 1px solid #e0e0e0; }
+.progress { width: 100%; background: #e0e0e0; height: 8px; border-radius: 10px; margin-bottom: 20px; overflow: hidden; display:none; }
+.progress-fill { width: 0%; height: 100%; background: #c62828; transition: 0.4s; }
+.question { font-size: 22px; font-weight: 600; margin-bottom: 20px; color: #c62828; animation: slideUp 0.8s ease; }
+.answers button { display: block; width: 100%; padding: 14px; margin: 10px 0; border: none; background: #f8f8f8; border-radius: 12px; cursor: pointer; font-size: 18px; transition: 0.3s; border: 1px solid #dedede; }
+.answers button:hover { background: #ffebee; border-color: #e53935; }
+.answers button.selected { border-color:#c62828; background:#ffcdd2; }
+textarea { width: 100%; padding: 12px; border-radius: 12px; margin-top: 15px; border: 1px solid #cfcfcf; font-size: 16px; display: none; animation: fadeIn 0.5s ease; }
+.nav-btns { display: flex; justify-content: space-between; }
+.nav-btns button { width: 48%; padding: 12px; border: none; border-radius: 12px; background: #ffcdd2; cursor: pointer; font-size: 16px; }
+.nav-btns button:hover { background:#ffebee; }
+.stars span { font-size: 40px; cursor: pointer; color: #ccc; padding: 5px; transition: 0.2s; }
+.stars span.active { color: #ffca28; }
+#finish { display: none; font-size: 26px; color: #c62828; font-weight: bold; animation: scaleUp 0.8s ease; }
+#welcome { font-size: 22px; display: block; color: #c62828; animation: fadeIn 1s ease; }
+@keyframes fadeIn { from {opacity:0} to {opacity:1} }
+@keyframes slideUp { from {transform:translateY(40px); opacity:0} to {transform:translateY(0); opacity:1} }
+@keyframes scaleUp { from {transform:scale(0.6); opacity:0} to {transform:scale(1); opacity:1} }
+</style>
+</head>
+<body>
+<img src="logo.png" alt="Logo" style="width:120px; margin-bottom:20px;">
+<div class="card" id="card">
+  <div id="welcome">
+    أهلاً بك في السعد هوم! 👋<br><br>
+    نحب نسمع رأيك لتحسين خدماتنا 💚<br><br>
+    <button onclick="startForm()" class="start-btn" style="padding:12px 25px; color:#fff; border:none; border-radius:12px; font-size:18px; cursor:pointer;">
+      ابدأ التقييم
+    </button>
+  </div>
+
+  <div class="progress" id="progress"><div class="progress-fill" id="progressFill"></div></div>
+  <div id="questionBox" class="question"></div>
+  <div id="answersBox" class="answers"></div>
+  <div class="stars" id="stars" style="display:none;">
+    <span onclick="rateStar(1)">★</span>
+    <span onclick="rateStar(2)">★</span>
+    <span onclick="rateStar(3)">★</span>
+    <span onclick="rateStar(4)">★</span>
+    <span onclick="rateStar(5)">★</span>
+  </div>
+  <textarea id="textAnswer" rows="4" placeholder="اكتب ملاحظاتك هنا..."></textarea>
+  <div class="nav-btns" id="navBtns" style="display:none;">
+    <button onclick="prevQuestion()">رجوع</button>
+  </div>
+
+  <div id="finish" style="display:none;">
+    ✔ تم إرسال تقييمك، شكرًا لدعمك! 🤍<br><br>
+    <div style="background:#c62828; color:#fff; padding:15px; border-radius:15px; font-size:22px; width:80%; margin:auto; animation: scaleUp 0.8s ease;">
+      🎁 كود خصمك هو:<br>
+      <span style="font-size:28px; font-weight:bold; letter-spacing:3px;">SAAD10</span>
+    </div>
+    <br>
+    <div style="font-size:16px; color:#444;">استخدم الكود عند إتمام الطلب</div>
+  </div>
+</div>
+
+<script>
+// ====== الأسئلة ======
+const questions = [
+  { q: "ما تقييمك العام للتجربة؟", a: "stars" },
+  { q: "كيف كانت سرعة التوصيل؟", a: ["ممتازة","جيدة","متوسطة","سيئة"], key:"deliverySpeed" },
+  { q: "جودة التغليف:", a: ["ممتاز","جيد","متوسط","سيء"], key:"packagingQuality" },
+  { q: "جودة المنتج:", a: ["ممتاز","جيد","متوسط","سيء"], key:"productQuality" },
+  { q: "تعامل موظف التوصيل:", a: ["رائع","جيد","مقبول","غير جيد"], key:"deliveryPerson" },
+  { q: "هل السعر مناسب؟", a: ["نعم","إلى حد ما","لا"], key:"price" },
+  { q: "هل ستطلب منا مرة أخرى؟", a: ["نعم بالتأكيد","ربما","لا"], key:"orderAgain" },
+  { q: "أي ملاحظات إضافية؟", a: "text", key:"comments" }
+];
+
+let index=0;
+const welcome=document.getElementById("welcome");
+const progress=document.getElementById("progress");
+const progressFill=document.getElementById("progressFill");
+const questionBox=document.getElementById("questionBox");
+const answersBox=document.getElementById("answersBox");
+const starsBox=document.getElementById("stars");
+const textAnswer=document.getElementById("textAnswer");
+const navBtns=document.getElementById("navBtns");
+const finish=document.getElementById("finish");
+
+// تعليم الزر المحدد
+answersBox.addEventListener("click", e=>{
+  if(e.target.tagName==="BUTTON"){
+    const buttons=answersBox.querySelectorAll("button");
+    buttons.forEach(b=>b.classList.remove("selected"));
+    e.target.classList.add("selected");
+  }
+});
+
+// ====== Start ======
+function startForm(){
+  welcome.style.display="none";
+  progress.style.display="block";
+  loadQuestion();
+}
+
+// ====== Load Question ======
+function loadQuestion(){
+  const q=questions[index];
+  progressFill.style.width=((index+1)/questions.length)*100+"%";
+  questionBox.style.display="block";
+  questionBox.innerHTML=q.q;
+  answersBox.innerHTML="";
+  starsBox.style.display="none";
+  textAnswer.style.display="none";
+  navBtns.style.display=index>0?"flex":"none";
+
+  if(q.a==="stars"){ starsBox.style.display="block"; return; }
+  if(q.a==="text"){
+    textAnswer.style.display="block";
+    const btn=document.createElement("button");
+    btn.innerHTML="إرسال";
+    btn.onclick=endForm;
+    answersBox.appendChild(btn);
+    return;
+  }
+  q.a.forEach(answer=>{
+    const btn=document.createElement("button");
+    btn.innerHTML=answer;
+    btn.setAttribute("data-q",q.key);
+    btn.onclick=nextQuestion;
+    answersBox.appendChild(btn);
+  });
+}
+
+// ====== Next ======
+function nextQuestion(){ index++; if(index<questions.length) loadQuestion(); else endForm(); }
+
+// ====== Prev ======
+function prevQuestion(){ if(index>0) index--; loadQuestion(); }
+
+// ====== Star Rating ======
+function rateStar(num){
+  const stars=starsBox.querySelectorAll("span");
+  stars.forEach(s=>s.classList.remove("active"));
+  for(let i=0;i<num;i++) stars[i].classList.add("active");
+  nextQuestion();
+}
+
+// ====== Send Data to Google Sheet ======
+function sendToSheet(data){
+  fetch("https://script.google.com/macros/library/d/1PkAX0MTQC0SuNttnZpensBa062dtKlj7aio7BeoCz-Y7KaoZ4udv9ENx/2",{ // ضع رابط Web App هنا
+    method:"POST",
+    body:JSON.stringify(data),
+    headers:{"Content-Type":"application/json"}
+  }).then(()=>console.log("تم الإرسال لGoogle Sheet"));
+}
+
+// ====== End Form ======
+function endForm(){
+  // جمع البيانات
+  const data={
+    generalRating:document.querySelectorAll("#stars span.active").length,
+    deliverySpeed:document.querySelector("button[data-q='deliverySpeed'].selected")?.innerText||"",
+    packagingQuality:document.querySelector("button[data-q='packagingQuality'].selected")?.innerText||"",
+    productQuality:document.querySelector("button[data-q='productQuality'].selected")?.innerText||"",
+    deliveryPerson:document.querySelector("button[data-q='deliveryPerson'].selected")?.innerText||"",
+    price:document.querySelector("button[data-q='price'].selected")?.innerText||"",
+    orderAgain:document.querySelector("button[data-q='orderAgain'].selected")?.innerText||"",
+    comments:textAnswer.value||""
+  };
+  sendToSheet(data);
+
+  // إخفاء الأسئلة وعرض الكوبون
+  questionBox.style.display="none";
+  answersBox.style.display="none";
+  starsBox.style.display="none";
+  textAnswer.style.display="none";
+  navBtns.style.display="none";
+  progress.style.display="none";
+  finish.style.display="block";
+}
+</script>
+</body>
+</html>
